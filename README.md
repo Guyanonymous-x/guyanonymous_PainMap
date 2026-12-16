@@ -48,3 +48,7 @@ Nerves (outside the eye socket), joint ligaments, menisci and the paintable body
 ## Not medical advice
 
 This tool helps describe pain clearly. It does not diagnose. Anatomy is estimated from where marks sit on a standard body.
+
+## License
+
+Free for non-commercial use, under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). The pain maps and descriptions you make with it are yours. The BodyParts3D anatomy models stay under CC BY 4.0. For any other commercial use of the software, open an issue titled "Commercial license request" to ask for permission.
