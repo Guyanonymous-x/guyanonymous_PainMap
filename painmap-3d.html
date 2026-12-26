@@ -53,6 +53,8 @@ p { margin: 0; }
 .srow .lay { flex: none; }
 .credit p { font-size: 11.5px; color: var(--muted); }
 .credit a { color: var(--accent); }
+.credit summary { font-size: 11.5px; color: var(--accent); cursor: pointer; }
+#notices { font: 10.5px/1.45 var(--mono); color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; }
 #tools { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
 #tools button { display: grid; justify-items: center; gap: 2px; padding: 7px 2px; font-size: 11.5px; }
 #tools button svg { width: 20px; height: 20px; }
@@ -175,6 +177,50 @@ dl { margin: 2px 0 0; display: grid; gap: 3px; } dt { font: 600 10.5px var(--mon
       <section class="credit">
         <p>Bones, muscles, cartilage, organs and major vessels: <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/" target="_blank" rel="noopener">BodyParts3D</a>, © The Database Center for Life Science, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC Attribution 4.0 International</a>. Re-posed and simplified for this app.</p>
         <p>Nerves (except in the eye socket), joint ligaments, menisci and the paintable body surface are simplified hand-made models, marked "schematic".</p>
+        <details><summary>All credits and licences</summary><pre id="notices"># PainMap 3D: credits and licences
+
+PainMap 3D, Copyright (c) 2026 Guyanonymous-x (https://github.com/Guyanonymous-x).
+Licensed under the PolyForm Noncommercial License 1.0.0:
+https://polyformproject.org/licenses/noncommercial/1.0.0
+The pain maps and descriptions you make with it are yours.
+
+## Anatomy models
+
+BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International.
+Licence: https://creativecommons.org/licenses/by/4.0/
+Source: https://dbarchive.biosciencedbc.jp/en/bodyparts3d/
+Changes made: parts selected, simplified, re-posed and fitted inside this app&#x27;s body models.
+
+## Libraries (built into the single-file app; the web version loads them from jsDelivr)
+
+- three.js 0.160.0, with OrbitControls and BufferGeometryUtils. Copyright © 2010-2023 three.js authors.
+- three-mesh-bvh 0.7.6. Copyright (c) 2018 Garrett Johnson.
+
+Both are under the MIT License:
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the &quot;Software&quot;), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+## Fonts (web version only, loaded from Google Fonts; the single-file app uses the device&#x27;s own font)
+
+IBM Plex Sans and IBM Plex Mono. Copyright © 2017 IBM Corp. with Reserved Font Name &quot;Plex&quot;.
+SIL Open Font License, Version 1.1: http://scripts.sil.org/OFL
+</pre></details>
       </section>
     </aside>
     <section class="viewer" aria-label="3D body">
@@ -227,7 +273,7 @@ dl { margin: 2px 0 0; display: grid; gap: 3px; } dt { font: 600 10.5px var(--mon
   <div id="modal" hidden><div id="modalBody"></div></div>
 </div>
 
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.6/build/index.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -2270,7 +2316,7 @@ new ResizeObserver(resize).observe(canvas.parentElement);
 
 // ---------- BVH (optional, speeds up picking) ----------
 let BVH = null;
-import('https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.6/build/index.module.js').then(m => { BVH = m; if (B) applyBVH(); }).catch(() => { });
+import('three-mesh-bvh').then(m => { BVH = m; if (B) applyBVH(); }).catch(() => { });
 function applyBVH() {
   if (!BVH || !B) return;
   for (const mesh of [B.skin, ...B.atlasMeshes]) { mesh.geometry.boundsTree = new BVH.MeshBVH(mesh.geometry); mesh.raycast = BVH.acceleratedRaycast; }
@@ -2982,7 +3028,7 @@ function openModal(kind) {
 }
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') e.target.hidden = true; });
 function exportImage() {
-  const W = 700, H = 1000; const out = document.createElement('canvas'); out.width = W * 2; out.height = H + 60; const g = out.getContext('2d');
+  const W = 700, H = 1000; const out = document.createElement('canvas'); out.width = W * 2; out.height = H + 80; const g = out.getContext('2d');
   g.fillStyle = '#f4f6f7'; g.fillRect(0, 0, out.width, out.height);
   const saved = { p: camera.position.clone(), t: controls.target.clone(), a: camera.aspect }; const size = new THREE.Vector2(); renderer.getSize(size);
   const pr = renderer.getPixelRatio(); renderer.setPixelRatio(1); renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix();
@@ -2993,6 +3039,8 @@ function exportImage() {
     renderer.render(scene, camera); g.drawImage(renderer.domElement, i * W, 50, W, H);
     g.fillStyle = '#17212b'; g.font = '600 22px IBM Plex Sans, system-ui, sans-serif'; g.fillText(lab, i * W + 20, 34);
   });
+  g.fillStyle = '#5a6875'; g.font = '400 16px IBM Plex Sans, system-ui, sans-serif';
+  g.fillText('PainMap 3D · Anatomy: BodyParts3D, © The Database Center for Life Science, CC BY 4.0, simplified and re-posed', 20, H + 70);
   renderer.setPixelRatio(pr); renderer.setSize(size.x, size.y, false); camera.aspect = saved.a; camera.updateProjectionMatrix(); camera.position.copy(saved.p); controls.target.copy(saved.t);
   return out.toDataURL('image/png');
 }

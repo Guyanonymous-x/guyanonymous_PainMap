@@ -19,7 +19,7 @@ Published (private) link: https://claude.ai/artifact/VMX35i2escjmzfJVAYui8y
 | `src/g_loader.js`, `src/e_app.js`, `src/f_prompt.js` | Runtime: loading, painting/marking UI, inspector, prompt writer |
 | `tools/atlas_prepare.mjs` | Reads the atlas OBJ files, simplifies them into `atlas/cache/` |
 | `tools/precompute.mjs` | Builds the body data files (run by `build.py`) |
-| `build.py` | Builds `painmap-3d.html` (web) and `painmap-3d-offline.html` (single file, data embedded) |
+| `build.py` | Builds `painmap-3d.html` (web) and `painmap-3d-offline.html` (single file that works with no internet: data and 3D libraries built in) |
 
 ## Releases
 
@@ -33,6 +33,7 @@ Requires Node.js and Python 3.
 cd tools && npm install && cd ..
 node tools/atlas_prepare.mjs     # only after (re)downloading the atlas, see below
 python build.py                  # precomputes data/ and writes both HTML files
+node tools/ui_test.mjs           # checks desktop, tablet and phone screens in Microsoft Edge
 ```
 
 `python build.py --skip-data` rebuilds the HTML only.

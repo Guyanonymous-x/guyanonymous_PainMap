@@ -53,6 +53,8 @@ p { margin: 0; }
 .srow .lay { flex: none; }
 .credit p { font-size: 11.5px; color: var(--muted); }
 .credit a { color: var(--accent); }
+.credit summary { font-size: 11.5px; color: var(--accent); cursor: pointer; }
+#notices { font: 10.5px/1.45 var(--mono); color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; }
 #tools { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
 #tools button { display: grid; justify-items: center; gap: 2px; padding: 7px 2px; font-size: 11.5px; }
 #tools button svg { width: 20px; height: 20px; }
@@ -175,6 +177,7 @@ dl { margin: 2px 0 0; display: grid; gap: 3px; } dt { font: 600 10.5px var(--mon
       <section class="credit">
         <p>Bones, muscles, cartilage, organs and major vessels: <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/" target="_blank" rel="noopener">BodyParts3D</a>, © The Database Center for Life Science, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC Attribution 4.0 International</a>. Re-posed and simplified for this app.</p>
         <p>Nerves (except in the eye socket), joint ligaments, menisci and the paintable body surface are simplified hand-made models, marked "schematic".</p>
+        <details><summary>All credits and licences</summary><pre id="notices"><!--NOTICES--></pre></details>
       </section>
     </aside>
     <section class="viewer" aria-label="3D body">
@@ -227,7 +230,7 @@ dl { margin: 2px 0 0; display: grid; gap: 3px; } dt { font: 600 10.5px var(--mon
   <div id="modal" hidden><div id="modalBody"></div></div>
 </div>
 
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.6/build/index.module.js"}}</script>
 <script type="module">
 /*APP_JS*/
 </script>

@@ -94,7 +94,7 @@ new ResizeObserver(resize).observe(canvas.parentElement);
 
 // ---------- BVH (optional, speeds up picking) ----------
 let BVH = null;
-import('https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.6/build/index.module.js').then(m => { BVH = m; if (B) applyBVH(); }).catch(() => { });
+import('three-mesh-bvh').then(m => { BVH = m; if (B) applyBVH(); }).catch(() => { });
 function applyBVH() {
   if (!BVH || !B) return;
   for (const mesh of [B.skin, ...B.atlasMeshes]) { mesh.geometry.boundsTree = new BVH.MeshBVH(mesh.geometry); mesh.raycast = BVH.acceleratedRaycast; }
@@ -806,7 +806,7 @@ function openModal(kind) {
 }
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') e.target.hidden = true; });
 function exportImage() {
-  const W = 700, H = 1000; const out = document.createElement('canvas'); out.width = W * 2; out.height = H + 60; const g = out.getContext('2d');
+  const W = 700, H = 1000; const out = document.createElement('canvas'); out.width = W * 2; out.height = H + 80; const g = out.getContext('2d');
   g.fillStyle = '#f4f6f7'; g.fillRect(0, 0, out.width, out.height);
   const saved = { p: camera.position.clone(), t: controls.target.clone(), a: camera.aspect }; const size = new THREE.Vector2(); renderer.getSize(size);
   const pr = renderer.getPixelRatio(); renderer.setPixelRatio(1); renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix();
@@ -817,6 +817,8 @@ function exportImage() {
     renderer.render(scene, camera); g.drawImage(renderer.domElement, i * W, 50, W, H);
     g.fillStyle = '#17212b'; g.font = '600 22px IBM Plex Sans, system-ui, sans-serif'; g.fillText(lab, i * W + 20, 34);
   });
+  g.fillStyle = '#5a6875'; g.font = '400 16px IBM Plex Sans, system-ui, sans-serif';
+  g.fillText('PainMap 3D · Anatomy: BodyParts3D, © The Database Center for Life Science, CC BY 4.0, simplified and re-posed', 20, H + 70);
   renderer.setPixelRatio(pr); renderer.setSize(size.x, size.y, false); camera.aspect = saved.a; camera.updateProjectionMatrix(); camera.position.copy(saved.p); controls.target.copy(saved.t);
   return out.toDataURL('image/png');
 }
