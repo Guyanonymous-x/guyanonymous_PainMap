@@ -13,6 +13,7 @@ const QUAL = [
   { k: 'weak', label: 'Weakness', color: '#66707c', desc: 'weakness (reduced strength)' },
 ];
 const QMAP = Object.fromEntries(QUAL.map(q => [q.k, q]));
+const rating = value => value == null ? 'not rated' : value + '/10';
 const TIMING = ['Constant', 'Comes and goes', 'Worse in the morning', 'Worse at night / wakes me', 'Worse at end of day', 'Only with certain movements', 'After activity', 'After staying still a long time'];
 const AGGR = ['Bending forward', 'Bending backward', 'Twisting', 'Sitting', 'Standing', 'Walking', 'Running', 'Stairs', 'Lifting', 'Reaching overhead', 'Reaching behind', 'Gripping / pinching', 'Typing / mouse', 'Turning the head', 'Looking down', 'Looking up', 'Lying on it', 'Getting up from a chair', 'Coughing / sneezing', 'Deep breath', 'Pressing on it', 'Squatting / kneeling', 'Chewing / talking', 'Sexual activity', 'Bowel movement', 'Urinating', 'Cold weather', 'Stress'];
 const RELIEF = ['Rest', 'Moving around', 'Heat', 'Ice / cold', 'Stretching', 'Massage / pressure', 'Pain medication', 'Anti-inflammatory', 'Changing position', 'Lying down', 'Sleep', 'Nothing helps'];
@@ -21,13 +22,13 @@ const ONSET = ['', 'Sudden', 'Gradual', 'After an injury', 'After a specific act
 const RED_FLAGS = ['Numbness in the groin/saddle area or genitals', 'New bladder or bowel control problems', 'Weakness that is getting worse', 'Fever or feeling unwell with the pain', 'Unexplained weight loss', 'History of cancer', 'Pain began after a significant fall or accident', 'Severe night pain not eased by any position', 'Chest pain/pressure or shortness of breath', 'Sudden, severe headache', 'Calf swelling, redness or warmth', 'Sudden severe testicle or pelvic pain'];
 const LAYERS = [['skin', 'Skin (surface)', '#d9cbbd'], ['muscle', 'Muscles', '#b4554c'], ['tendon', 'Tendons & fascia', '#efece2'], ['ligament', 'Ligaments', '#d6bd6a'], ['cartilage', 'Cartilage & discs', '#7fbcd4'], ['bone', 'Bones', '#e9e0c9'], ['nerve', 'Nerves', '#f0c020'], ['vessel', 'Major blood vessels', '#c0392b'], ['organ', 'Organs', '#d99a8c'], ['marks', 'Pain marks', '#e3832f']];
 const INNER = ['muscle', 'tendon', 'ligament', 'cartilage', 'bone', 'nerve', 'vessel', 'organ'];
-const defAttrs = () => ({ intensity: 5, worst: 7, depth: 'unsure', timing: [], onset: '', duration: '', aggr: [], relief: [], notes: '', dir: 'out', pressRepro: false, pressRefers: false });
+const defAttrs = () => ({ intensity: null, worst: null, depth: 'unsure', timing: [], onset: '', duration: '', aggr: [], relief: [], notes: '', dir: 'out', pressRepro: false, pressRefers: false });
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const S = {
   sex: 'male', tool: 'brush', quality: 'aching', brush: 0.025,
-  marks: [], selId: null, nextId: 1,
+  marks: [], selId: null, nextId: 1, promptEdit: null, // the prompt text, once it has been edited by hand
   layers: { skin: true, muscle: false, tendon: false, ligament: false, cartilage: false, bone: false, nerve: false, vessel: false, organ: false, marks: true },
   skinMode: 'skin', xray: 0.22, purpose: 'physician', example: false,
   patient: { perspective: 'self', age: '', height: '', weight: '', hand: '', activity: '', occupation: '', story: '', conditions: '', meds: '', tried: '', goals: '', questions: '', flags: [], noFlags: false, extra: '' },
@@ -368,6 +369,7 @@ function setTool(t) {
   controls.mouseButtons = { LEFT: paint ? null : THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: paint ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN };
   controls.touches = { ONE: paint ? null : THREE.TOUCH.ROTATE, TWO: paint ? THREE.TOUCH.DOLLY_ROTATE : THREE.TOUCH.DOLLY_PAN };
   $('#brushRow').hidden = !(t === 'brush' || t === 'erase');
+  $('#newAreaBtn').hidden = t !== 'brush';
   $('#toolHint').textContent = {
     explore: 'Drag to rotate · scroll/pinch to zoom · right-drag to pan. Hover or tap anything to identify it; click to pin the description.',
     brush: 'Paint an area of pain. Right-drag (or two fingers) rotates. Painting on an existing mark of the same type adds to it.',
@@ -601,7 +603,9 @@ requestAnimationFrame(tick);
 // ---------- UI ----------
 function buildStaticUI() {
   $('#qualList').innerHTML = QUAL.map(q => `<button class="qual" data-q="${q.k}" aria-pressed="${q.k === S.quality}"><i style="background:${q.color}"></i>${esc(q.label)}</button>`).join('');
-  $$('#qualList .qual').forEach(b => b.onclick = () => { S.quality = b.dataset.q; $$('#qualList .qual').forEach(x => x.setAttribute('aria-pressed', x === b)); const m = getMark(S.selId); if (m && S.tool === 'explore') { } });
+  $$('#qualList .qual').forEach(b => b.onclick = () => { S.quality = b.dataset.q; $$('#qualList .qual').forEach(x => x.setAttribute('aria-pressed', x === b)); updateNewArea(); });
+  // with nothing selected, the next brush stroke makes a new mark
+  $('#newAreaBtn').onclick = () => { S.selId = null; rebuildMarkVisuals(); recolorAll(); refreshUI(); };
   $('#layerList').innerHTML = LAYERS.map(([k, l, c]) => `<label class="layer"><input type="checkbox" data-layer="${k}" ${S.layers[k] ? 'checked' : ''}><i style="background:${c}"></i><span>${esc(l)}</span></label>`).join('');
   $$('#layerList input').forEach(cb => cb.onchange = () => { S.layers[cb.dataset.layer] = cb.checked; applyLayers(); save(); });
   $$('#tools button').forEach(b => b.onclick = () => setTool(b.dataset.tool));
@@ -627,7 +631,8 @@ function buildStaticUI() {
   $$('#tab-about [data-p]').forEach(inp => { inp.oninput = inp.onchange = () => { P[inp.dataset.p] = inp.type === 'checkbox' ? inp.checked : inp.value; save(); }; });
   $$('#flagList input').forEach(cb => cb.onchange = () => { const f = RED_FLAGS[cb.dataset.flag]; P.flags = cb.checked ? [...new Set([...P.flags, f])] : P.flags.filter(x => x !== f); save(); });
   $('#purpose').onchange = e => { S.purpose = e.target.value; genPrompt(); save(); };
-  $('#genBtn').onclick = genPrompt;
+  $('#genBtn').onclick = () => { S.promptEdit = null; genPrompt(); save(); };
+  $('#promptOut').oninput = e => { S.promptEdit = e.target.value; showPromptState(); save(); };
   $('#copyBtn').onclick = () => copyText($('#promptOut'), $('#copyBtn'));
   $('#incAnat').onchange = genPrompt;
 }
@@ -642,7 +647,14 @@ function copyText(ta, btn) {
   const done = ok => { const o = btn.textContent; btn.textContent = ok ? 'Copied' : 'Select & copy manually'; setTimeout(() => btn.textContent = o, 1600); };
   try { navigator.clipboard.writeText(ta.value).then(() => done(true), () => { ta.select(); done(false); }); } catch (e) { ta.select(); done(false); }
 }
+// enabled only while the next stroke would add to the selected area instead of starting one
+function updateNewArea() {
+  const m = getMark(S.selId), adds = !!m && m.kind === 'area' && m.type === S.quality;
+  $('#newAreaBtn').disabled = !adds;
+  $('#newAreaBtn').textContent = adds ? 'Start a separate area' : 'Next stroke starts a new area';
+}
 function refreshUI() {
+  updateNewArea();
   // marks list
   const L = $('#markList');
   if (!S.marks.length) L.innerHTML = '<p class="muted">No marks yet. Pick a pain type and a tool, then paint, draw or tap on the body.</p>';
@@ -669,8 +681,8 @@ function renderMarkEditor() {
    <label class="fl">Name<input id="mName" value="${esc(m.name)}"></label>
    <label class="fl">Pain type<select id="mType">${QUAL.map(x => `<option value="${x.k}" ${x.k === m.type ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select></label>
    ${m.kind === 'line' ? `<label class="fl">How it spreads<select id="mDir"><option value="out" ${a.dir === 'out' ? 'selected' : ''}>Starts at the first point and travels to the end (arrow at end)</option><option value="in" ${a.dir === 'in' ? 'selected' : ''}>Travels from the end back to the start</option><option value="both" ${a.dir === 'both' ? 'selected' : ''}>Both directions</option><option value="static" ${a.dir === 'static' ? 'selected' : ''}>A band / strip that is all painful at once</option></select></label>` : ''}
-   <div class="two"><label class="fl">Intensity now <b id="iVal">${a.intensity}/10</b><input type="range" min="0" max="10" id="mInt" value="${a.intensity}"></label>
-   <label class="fl">At its worst <b id="wVal">${a.worst}/10</b><input type="range" min="0" max="10" id="mWorst" value="${a.worst}"></label></div>
+   <div class="two"><label class="fl">Intensity now <b id="iVal">${rating(a.intensity)}</b><input type="range" min="-1" max="10" id="mInt" value="${a.intensity ?? -1}"></label>
+   <label class="fl">At its worst <b id="wVal">${rating(a.worst)}</b><input type="range" min="-1" max="10" id="mWorst" value="${a.worst ?? -1}"></label></div>
    <label class="fl">How deep does it feel?<select id="mDepth">${DEPTH.map(([k, l]) => `<option value="${k}" ${k === a.depth ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
    <div class="fl">When is it there?${chipsHTML(TIMING, a.timing, 'tm')}</div>
    <div class="two"><label class="fl">How did it start?<select id="mOnset">${ONSET.map(o => `<option ${o === a.onset ? 'selected' : ''} value="${esc(o)}">${o || '—'}</option>`).join('')}</select></label>
@@ -685,8 +697,9 @@ function renderMarkEditor() {
   $('#mName').oninput = e => { m.name = e.target.value; const b = $(`[data-sel="${m.id}"]`); if (b) b.firstChild.textContent = m.name; upd(); };
   $('#mType').onchange = e => { m.type = e.target.value; S.quality = m.type; $$('#qualList .qual').forEach(x => x.setAttribute('aria-pressed', x.dataset.q === m.type)); markVisual(m); recolorAll(); refreshUI(); save(); };
   if ($('#mDir')) $('#mDir').onchange = e => { a.dir = e.target.value; markVisual(m); upd(); };
-  $('#mInt').oninput = e => { a.intensity = +e.target.value; $('#iVal').textContent = a.intensity + '/10'; upd(); };
-  $('#mWorst').oninput = e => { a.worst = +e.target.value; $('#wVal').textContent = a.worst + '/10'; upd(); };
+  const level = e => +e.target.value < 0 ? null : +e.target.value; // far left = not rated
+  $('#mInt').oninput = e => { a.intensity = level(e); $('#iVal').textContent = rating(a.intensity); upd(); };
+  $('#mWorst').oninput = e => { a.worst = level(e); $('#wVal').textContent = rating(a.worst); upd(); };
   $('#mDepth').onchange = e => { a.depth = e.target.value; upd(); };
   $('#mOnset').onchange = e => { a.onset = e.target.value; upd(); };
   $('#mDur').oninput = e => { a.duration = e.target.value; upd(); };
@@ -722,7 +735,7 @@ function switchSex(sex, force, after) {
 let saveT = null;
 function serialize() {
   return {
-    v: 1, sex: S.sex, n: B ? B.n : 0, purpose: S.purpose, patient: S.patient, layers: S.layers, skinMode: S.skinMode, example: S.example,
+    v: 1, rated: 1, promptEdit: S.promptEdit, sex: S.sex, n: B ? B.n : 0, purpose: S.purpose, patient: S.patient, layers: S.layers, skinMode: S.skinMode, example: S.example,
     marks: S.marks.map(m => ({ id: m.id, kind: m.kind, type: m.type, name: m.name, visible: m.visible, attrs: m.attrs, pts: m.pts, pp: m.pts ? m.pts.map(npKey) : null, w: m.w ? sparse(m.w) : null, wp: m.w ? sparsePos(m.w) : null })),
   };
 }
@@ -748,16 +761,22 @@ function loadState(o) {
       else if (m.wp) { const s = m.wp; for (let i = 0; i < s.length; i += 4) { const v = fromMM(s.slice(i, i + 3)); const val = s[i + 3] / 100; radiusQuery([B.pos[v * 3], B.pos[v * 3 + 1], B.pos[v * 3 + 2]], 0.006, u => { if (mk.w[u] < val) mk.w[u] = val; }); } }
       else continue;
     }
+    // earlier versions filled in 5 and 7 by themselves, so that exact pair cannot be trusted as a rating
+    if (!o.rated && mk.attrs.intensity === 5 && mk.attrs.worst === 7) mk.attrs.intensity = mk.attrs.worst = null;
     S.marks.push(mk); S.nextId = Math.max(S.nextId, mk.id + 1);
   }
   S.selId = S.marks.length ? S.marks[0].id : null;
+  // maps cleared by earlier versions kept the example person's details
+  if (!S.example && S.patient.story === EXAMPLE_PATIENT.story) removeExamplePatient();
+  S.promptEdit = typeof o.promptEdit === 'string' ? o.promptEdit : null;
   $('#skinMode').value = S.skinMode; $('#dermLegend').hidden = S.skinMode !== 'derm';
   applyLayers(); rebuildMarkVisuals(); recolorAll(); fillPatientForm(); refreshUI();
   return true;
 }
 function clearAll() {
   for (const m of S.marks) if (m.obj) marksGroup.remove(m.obj);
-  S.marks = []; S.selId = null; S.example = false; undoStack.length = 0; $('#undoBtn').disabled = true;
+  if (S.example) { removeExamplePatient(); fillPatientForm(); }
+  S.marks = []; S.selId = null; S.example = false; S.promptEdit = null; undoStack.length = 0; $('#undoBtn').disabled = true;
   recolorAll(); refreshUI(); save();
 }
 
@@ -765,7 +784,7 @@ function clearAll() {
 function openModal(kind) {
   const md = $('#modal'), body = $('#modalBody'); md.hidden = false;
   if (kind === 'clear') {
-    body.innerHTML = `<h3>Clear all marks?</h3><p>This removes every area, path and point on the body. Your "About you" details are kept.</p><div class="row"><button id="mdYes" class="danger">Clear marks</button><button id="mdNo">Cancel</button></div>`;
+    body.innerHTML = `<h3>Clear all marks?</h3><p>This removes every area, path and point on the body and any edits to the prompt. ${S.example ? 'The example person\'s details are removed too.' : 'Your "About you" details are kept.'}</p><div class="row"><button id="mdYes" class="danger">Clear marks</button><button id="mdNo">Cancel</button></div>`;
     $('#mdYes').onclick = () => { clearAll(); md.hidden = true; }; $('#mdNo').onclick = () => md.hidden = true;
   } else if (kind === 'save') {
     const json = JSON.stringify(serialize());
@@ -803,6 +822,11 @@ function exportImage() {
 }
 
 // ---------- example ----------
+const EXAMPLE_PATIENT = { age: '42', occupation: 'Office worker, sits 8+ hours a day', activity: 'Walks most days; plays recreational football at weekends', hand: 'Right', story: 'Back pain began after moving furniture; leg symptoms appeared about two weeks later.', tried: 'Ibuprofen helps a little; heat pack in the evening.', goals: 'Return to football and sit through a work day without leg pain.', noFlags: true };
+// blank every "About you" field that still holds the example person's value; anything typed over it is kept
+function removeExamplePatient() {
+  for (const [key, value] of Object.entries(EXAMPLE_PATIENT)) if (S.patient[key] === value) S.patient[key] = typeof value === 'boolean' ? false : '';
+}
 function loadExample() {
   S.example = true;
   const s = B.P.s; const at = p => nearestVertex(B, p.map(c => c * s), false);
@@ -820,7 +844,7 @@ function loadExample() {
   Object.assign(t.attrs, { intensity: 3, worst: 5, depth: 'surface', timing: ['Comes and goes'], aggr: ['Sitting'], duration: '2 weeks', onset: 'Gradual' });
   const pt = newMark('point', 'tender'); pt.name = 'Tender spot in right buttock';
   pt.pts.push(at([-0.1, 0.89, -0.15])); Object.assign(pt.attrs, { intensity: 6, worst: 7, depth: 'muscle', pressRepro: true, pressRefers: true, aggr: ['Pressing on it', 'Sitting'] });
-  Object.assign(S.patient, { age: '42', occupation: 'Office worker, sits 8+ hours a day', activity: 'Walks most days; plays recreational football at weekends', hand: 'Right', story: 'Back pain began after moving furniture; leg symptoms appeared about two weeks later.', tried: 'Ibuprofen helps a little; heat pack in the evening.', goals: 'Return to football and sit through a work day without leg pain.', noFlags: true });
+  Object.assign(S.patient, EXAMPLE_PATIENT);
   S.selId = l.id; rebuildMarkVisuals(); recolorAll(); fillPatientForm(); refreshUI(); save();
 }
 

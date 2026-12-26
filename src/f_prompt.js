@@ -107,7 +107,8 @@ function linePatterns(a) {
 function attrsText(m) {
   const a = m.attrs, q = QMAP[m.type], out = [];
   const depth = { surface: 'felt on the skin surface', muscle: 'felt in the muscle', deep: 'felt deep, as if in a joint or bone', unsure: '' }[a.depth];
-  out.push(`Character: ${q.desc}; intensity ${a.intensity}/10 now and ${a.worst}/10 at its worst${depth ? '; ' + depth : ''}.`);
+  const levels = [a.intensity != null ? `${a.intensity}/10 now` : '', a.worst != null ? `${a.worst}/10 at its worst` : ''].filter(Boolean).join(' and ');
+  out.push(`Character: ${[q.desc, levels ? 'intensity ' + levels : '', depth].filter(Boolean).join('; ')}.`);
   if (a.timing.length) out.push(`Timing: ${a.timing.join('; ').toLowerCase()}.`);
   if (a.onset || a.duration) out.push(`Onset: ${[a.onset ? a.onset.toLowerCase() : '', a.duration ? 'present for ' + a.duration : ''].filter(Boolean).join(', ')}.`);
   if (a.aggr.length) out.push(`Worse with: ${a.aggr.join(', ').toLowerCase()}.`);
@@ -173,8 +174,17 @@ function anatomyBlurbHTML(m) {
   return `<p><b>${esc(a.sideShort)}</b> · ${esc(a.R.zone)}</p>${chips([...a.R.m, ...a.R.s, ...a.R.b, ...a.R.nv])}`;
 }
 
+// character count, and the warning that hand edits are no longer following the map
+function showPromptState() {
+  const text = $('#promptOut').value, edited = S.promptEdit != null;
+  $('#promptCount').textContent = text.length.toLocaleString() + ' characters · ' + text.split(/\s+/).length.toLocaleString() + ' words';
+  $('#promptEdited').hidden = !edited;
+  $('#genBtn').textContent = edited ? 'Discard edits and rebuild' : 'Refresh';
+}
+
 function genPrompt() {
   const out = $('#promptOut'); if (!B || !out) return;
+  if (S.promptEdit != null) { out.value = S.promptEdit; showPromptState(); return; }
   const P = S.patient, self = P.perspective !== 'other', inc = $('#incAnat').checked;
   const I = self ? 'I' : 'The patient', my = self ? 'my' : 'their';
   const lines = [];
@@ -230,5 +240,5 @@ function genPrompt() {
   lines.push(...ask);
   if (P.extra) lines.push('', 'ALSO: ' + P.extra);
   out.value = lines.join('\n');
-  $('#promptCount').textContent = out.value.length.toLocaleString() + ' characters · ' + out.value.split(/\s+/).length.toLocaleString() + ' words';
+  showPromptState();
 }
