@@ -70,6 +70,19 @@ async function measure(page, screen) {
   note('accessibility faults', found.join(', ') || 'none');
 }
 
+// genitals and nipples are hidden until asked for
+async function switchChecks(page, screen) {
+  const showing = () => page.evaluate(() => window.__pm.B.shown);
+  check(screen.name, 'genitals and nipples are hidden at first', !(await showing()) && !(await page.isChecked('#showPrivate')));
+  const press = () => screen.touch ? page.tap('#showPrivateRow') : page.click('#showPrivateRow');
+  await press();
+  check(screen.name, 'the switch shows them', await showing());
+  await page.locator('#showPrivateRow').screenshot({ path: path.join(pictures, screen.name + '-switch.png') });
+  await press();
+  check(screen.name, 'the switch hides them again', !(await showing()));
+  await page.evaluate(() => window.scrollTo(0, 0));
+}
+
 // the four report-accuracy fixes, plus mouse and keyboard use
 async function desktopChecks(page, screen) {
   const credits = await page.locator('#notices').textContent();
@@ -161,6 +174,7 @@ try {
       check(screen.name, 'picking helper is working', await page.evaluate(() => Boolean(window.__pm.B.skin.geometry.boundsTree)));
       await page.screenshot({ path: path.join(pictures, screen.name + '.png') });
       await measure(page, screen);
+      await switchChecks(page, screen);
       if (screen.touch) await touchChecks(context, page, screen);
       else await desktopChecks(page, screen);
     } catch (error) {

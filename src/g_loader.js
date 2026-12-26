@@ -51,6 +51,20 @@ function atlasPartColor(part, layer) {
 }
 function deq(qpos, Q, s) { const o = new Float32Array(qpos.length); const k = s / Q; for (let i = 0; i < qpos.length; i++) o[i] = qpos[i] * k; return o; }
 function deqN(qnor) { const o = new Float32Array(qnor.length); for (let i = 0; i < qnor.length; i += 3) { const x = qnor[i], y = qnor[i + 1], z = qnor[i + 2], l = Math.hypot(x, y, z) || 1; o[i] = x / l; o[i + 1] = y / l; o[i + 2] = z / l; } return o; }
+function vertexAreas(pos, idx, n) {
+  const varea = new Float32Array(n);
+  for (let i = 0; i < idx.length; i += 3) {
+    const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3;
+    const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], wx = pos[c] - pos[a], wy = pos[c + 1] - pos[a + 1], wz = pos[c + 2] - pos[a + 2];
+    const ar = Math.hypot(uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx) / 6; varea[idx[i]] += ar; varea[idx[i + 1]] += ar; varea[idx[i + 2]] += ar;
+  }
+  return varea;
+}
+function spatialHash(pos, n, cell) {
+  const hash = new Map();
+  for (let v = 0; v < n; v++) { const k = ((Math.floor(pos[v * 3] / cell) + 512) * 1024 + (Math.floor(pos[v * 3 + 1] / cell) + 512)) * 1024 + (Math.floor(pos[v * 3 + 2] / cell) + 512); let a = hash.get(k); if (!a) hash.set(k, a = []); a.push(v); }
+  return hash;
+}
 function buildBodyFromData(D, sex) {
   const t0 = performance.now();
   const H = D.H, n = H.n, P = makeParams(sex);
@@ -68,13 +82,7 @@ function buildBodyFromData(D, sex) {
   const muscle = new THREE.Mesh(mg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0 })); muscle.userData = { shell: 'muscle' };
   const list = H.cls, clsId = D.clsId, lvl = D.lvl;
   const tArr = new Float32Array(n); for (let v = 0; v < n; v++) tArr[v] = D.tArr[v] < 0 ? -1 : D.tArr[v] / 100;
-  // vertex areas
-  const varea = new Float32Array(n);
-  for (let i = 0; i < idx.length; i += 3) {
-    const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3;
-    const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], wx = pos[c] - pos[a], wy = pos[c + 1] - pos[a + 1], wz = pos[c + 2] - pos[a + 2];
-    const ar = Math.hypot(uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx) / 6; varea[idx[i]] += ar; varea[idx[i + 1]] += ar; varea[idx[i + 2]] += ar;
-  }
+  const varea = vertexAreas(pos, idx, n);
   // base colours
   const skinBase = new Float32Array(n * 3), dermBase = new Float32Array(n * 3), musBase = new Float32Array(n * 3), musId = new Array(n);
   const dermCache = new Map(), musCache = new Map(), tintCols = H.tints.map(t => PART_TINT[t] || null);
@@ -94,9 +102,7 @@ function buildBodyFromData(D, sex) {
     if (da !== db2 || db2 !== dc) dBorder[a] = dBorder[b] = dBorder[c] = 1;
   }
   for (let v = 0; v < n; v++) { if (mBorder[v]) for (let k = 0; k < 3; k++) musBase[v * 3 + k] *= 0.55; if (dBorder[v]) for (let k = 0; k < 3; k++) dermBase[v * 3 + k] *= 0.7; }
-  // spatial hash
-  const cell = 0.015, hash = new Map();
-  for (let v = 0; v < n; v++) { const k = ((Math.floor(pos[v * 3] / cell) + 512) * 1024 + (Math.floor(pos[v * 3 + 1] / cell) + 512)) * 1024 + (Math.floor(pos[v * 3 + 2] / cell) + 512); let a = hash.get(k); if (!a) hash.set(k, a = []); a.push(v); }
+  const cell = 0.015, hash = spatialHash(pos, n, cell);
   // anatomy layer meshes
   const groups = {}, byId = new Map(), meshes = [], mats = {};
   for (const layer of Object.keys(LAYER_COLORS)) { groups[layer] = new THREE.Group(); groups[layer].scale.setScalar(P.s); groups[layer].name = layer; }
@@ -129,7 +135,9 @@ function buildBodyFromData(D, sex) {
     groups[L.layer].add(mesh); atlasMeshes.push(mesh);
   }
   const body = { P, n, pos, npos, nor, idx, varea, skin, muscle, col, mcol, clsId, list, tArr, lvl, skinBase, dermBase, musBase, musId, hash, cell, structures: { groups, byId, meshes }, atlasParts, atlasMeshes };
-  body.cls = v => list[clsId[v]];
+  // saved maps are matched on the true positions, whatever is showing
+  Object.assign(body, { nhash: hash, shown: true, tint: D.tint, tintNames: H.tints });
+  body.cls = v => (body.alias && body.alias.get(v)) || list[clsId[v]];
   body.musVerts = new Map(); for (let v = 0; v < n; v++) { const m = musId[v]; if (!m) continue; if (!body.musVerts.has(m)) body.musVerts.set(m, []); body.musVerts.get(m).push(v); }
   body.buildMs = performance.now() - t0;
   return body;

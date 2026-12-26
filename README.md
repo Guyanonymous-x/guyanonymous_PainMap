@@ -2,6 +2,8 @@
 
 A 3D body pain map for Windows and Android (any modern browser). Mark areas, spreading paths and pinpoint spots of pain on a male or female body, explore anatomy layers, and generate a detailed, anatomy-aware description to give a clinician or an AI assistant.
 
+Genitals and nipples are hidden unless you tick **Show genitals and nipples** under Anatomy layers.
+
 **Live page: https://guyanonymous-x.github.io/guyanonymous_PainMap/**
 
 To use it with no internet, download `painmap-3d-offline.html` from the [latest release](https://github.com/Guyanonymous-x/guyanonymous_PainMap/releases/latest) and open it in a browser.
@@ -21,13 +23,14 @@ Published (private) link: https://claude.ai/artifact/VMX35i2escjmzfJVAYui8y
 | `src/x_atlas_fit.js` | Re-poses the atlas from anatomical position to the app pose and fits it inside each body |
 | `src/x_precompute.js` | Packs everything into `data/body-<sex>.bin` |
 | `src/g_loader.js`, `src/e_app.js`, `src/f_prompt.js` | Runtime: loading, painting/marking UI, inspector, prompt writer |
+| `src/h_modest.js` | Hides genitals and nipples (the default) without moving any marks |
 | `tools/atlas_prepare.mjs` | Reads the atlas OBJ files, simplifies them into `atlas/cache/` |
 | `tools/precompute.mjs` | Builds the body data files (run by `build.py`) |
 | `build.py` | Builds `painmap-3d.html` (web) and `painmap-3d-offline.html` (single file that works with no internet: data and 3D libraries built in) |
 
 ## Releases
 
-Each release is a whole number (v1, v2, v3…), tagged in git with the same name. Its build files are saved locally in `!Releases\v<N>\` (offline file, web page, model data, checksums); git keeps only the release notes and checksums. A released version is never changed: any later change becomes the next version.
+A release is a whole number (v1, v2, v3…), with a point number for a small update (v2.1), tagged in git with the same name. Its build files are saved locally in `!Releases\v<N>\` (offline file, web page, model data, checksums); git keeps only the release notes and checksums. A released version is never changed: any later change becomes the next version.
 
 ## Build
 

@@ -31,8 +31,10 @@ const S = {
   marks: [], selId: null, nextId: 1, promptEdit: null, // the prompt text, once it has been edited by hand
   layers: { skin: true, muscle: false, tendon: false, ligament: false, cartilage: false, bone: false, nerve: false, vessel: false, organ: false, marks: true },
   skinMode: 'skin', xray: 0.22, purpose: 'physician', example: false,
+  showPrivate: false, // genitals and nipples; remembered on this device only, never saved inside a map
   patient: { perspective: 'self', age: '', height: '', weight: '', hand: '', activity: '', occupation: '', story: '', conditions: '', meds: '', tried: '', goals: '', questions: '', flags: [], noFlags: false, extra: '' },
 };
+try { S.showPrivate = localStorage.getItem('painmap3d.showPrivate') === '1'; } catch (e) { }
 let B = null; // current body
 const undoStack = [];
 
@@ -140,7 +142,7 @@ function nearestVertex(body, p, useNorm) { // p in world (or normalized if useNo
   for (let rr = 1; rr <= 6 && best < 0; rr++) {
     const cx = Math.floor(q[0] / c), cy = Math.floor(q[1] / c), cz = Math.floor(q[2] / c);
     for (let i = cx - rr; i <= cx + rr; i++) for (let j = cy - rr; j <= cy + rr; j++) for (let k = cz - rr; k <= cz + rr; k++) {
-      const a = body.hash.get(((i + 512) * 1024 + (j + 512)) * 1024 + (k + 512)); if (!a) continue;
+      const a = (useNorm ? body.nhash : body.hash).get(((i + 512) * 1024 + (j + 512)) * 1024 + (k + 512)); if (!a) continue;
       for (const v of a) { const dx = arr[v * 3] - p[0], dy = arr[v * 3 + 1] - p[1], dz = arr[v * 3 + 2] - p[2], d2 = dx * dx + dy * dy + dz * dz; if (d2 < bd) { bd = d2; best = v; } }
     }
   }
@@ -154,6 +156,7 @@ function installBody(body) {
     for (const gname in B.structures.groups) scene.remove(B.structures.groups[gname]);
   }
   B = body;
+  shapeBody(B, S.showPrivate);
   scene.add(B.skin, B.muscle);
   for (const gname in B.structures.groups) scene.add(B.structures.groups[gname]);
   applyLayers(); recolorAll(); rebuildMarkVisuals();
@@ -611,6 +614,13 @@ function buildStaticUI() {
   $$('#tools button').forEach(b => b.onclick = () => setTool(b.dataset.tool));
   $('#brushSize').oninput = e => { S.brush = parseFloat(e.target.value) / 100; $('#brushVal').textContent = e.target.value + ' cm'; };
   $('#xray').oninput = e => { S.xray = parseFloat(e.target.value) / 100; applyLayers(); };
+  $('#showPrivate').checked = S.showPrivate;
+  $('#showPrivate').onchange = e => {
+    S.showPrivate = e.target.checked;
+    try { localStorage.setItem('painmap3d.showPrivate', S.showPrivate ? '1' : '0'); } catch (err) { }
+    if (!B || !shapeBody(B, S.showPrivate)) return;
+    applyBVH(); recolorAll(); rebuildMarkVisuals(); hidePathTags(); refreshUI(); renderInspector();
+  };
   $('#skinMode').onchange = e => { S.skinMode = e.target.value; recolorAll(); $('#dermLegend').hidden = S.skinMode !== 'derm'; save(); };
   $$('[data-preset]').forEach(b => b.onclick = () => {
     const p = b.dataset.preset; const L = S.layers; for (const k of Object.keys(L)) if (k !== 'marks') L[k] = false;

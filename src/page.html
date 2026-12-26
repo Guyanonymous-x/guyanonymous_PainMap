@@ -166,6 +166,7 @@ dl { margin: 2px 0 0; display: grid; gap: 3px; } dt { font: 600 10.5px var(--mon
       <section>
         <h2>Anatomy layers</h2>
         <div id="layerList"></div>
+        <label class="layer" id="showPrivateRow"><input type="checkbox" id="showPrivate"><span>Show genitals and nipples</span></label>
         <label class="fl">Skin shows<select id="skinMode"><option value="skin">Skin</option><option value="derm">Dermatome map (skin strips by spinal nerve)</option><option value="muscles">Muscle map (muscle under each spot)</option></select></label>
         <div id="xrayRow" class="fl" hidden>See-through <input id="xray" type="range" min="4" max="60" value="22"></div>
         <div class="presets"><button data-preset="skin">Skin only</button><button data-preset="muscles">Muscles</button><button data-preset="skeleton">Skeleton</button><button data-preset="nerves">Nerves + bones</button><button data-preset="joints">Joints &amp; connective</button><button data-preset="all">Everything</button></div>

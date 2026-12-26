@@ -11,7 +11,7 @@ src = root / 'src'
 if '--skip-data' not in sys.argv:
     subprocess.run(['node', str(root / 'tools' / 'precompute.mjs')], check=True)
 js = "import * as THREE from 'three';\nimport { OrbitControls } from 'three/addons/controls/OrbitControls.js';\nimport { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';\n"
-for name in ['a_body.js', 'b_db.js', 'c_classify.js', 'd_structures.js', 'g_loader.js', 'f_prompt.js', 'e_app.js']:
+for name in ['a_body.js', 'b_db.js', 'c_classify.js', 'd_structures.js', 'g_loader.js', 'h_modest.js', 'f_prompt.js', 'e_app.js']:
     js += f"\n// ---- {name} ----\n" + (src / name).read_text(encoding='utf-8')
 notices = html.escape((root / 'THIRD_PARTY_NOTICES.md').read_text(encoding='utf-8'))  # travels inside every shared copy
 page = (src / 'page.html').read_text(encoding='utf-8').replace('<!--NOTICES-->', notices).replace('/*APP_JS*/', js)
