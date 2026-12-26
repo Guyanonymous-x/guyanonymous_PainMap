@@ -8,6 +8,7 @@ atlas/cache/
 
 # Generated build outputs (re-created by `python build.py`)
 data/
+site/
 painmap-3d-offline.html
 
 # Build tool dependencies and temporary generated modules

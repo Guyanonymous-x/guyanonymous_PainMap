@@ -3,8 +3,9 @@
 1. node tools/precompute.mjs   -> data/body-male.bin, data/body-female.bin (precomputed models, gzip)
 2. python build.py             -> painmap-3d.html          (web version: loads body-*.bin next to it)
                                   painmap-3d-offline.html  (single file for Windows/Android, data and 3D libraries embedded)
+                                  site/                    (the live web page, published to the gh-pages branch)
 """
-import base64, html, json, pathlib, re, subprocess, sys
+import base64, html, json, pathlib, re, shutil, subprocess, sys
 root = pathlib.Path(__file__).parent
 src = root / 'src'
 if '--skip-data' not in sys.argv:
@@ -51,9 +52,20 @@ if replaced != 1:
 offline_page, dropped = re.subn(r'<link [^>]*href="https://fonts\.googleapis\.com[^>]*>\r?\n', '', offline_page)
 if dropped != 2:
     raise SystemExit(f'expected to remove 2 Google Fonts links, removed {dropped}')
-full = ('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
+def document(content):
+    return ('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
         '<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}</style>\n'
-        '</head>\n<body>\n' + embedded + offline_page + '\n</body>\n</html>\n')
+        '</head>\n<body>\n' + content + '\n</body>\n</html>\n')
+
+
+full = document(embedded + offline_page)
 (root / 'painmap-3d-offline.html').write_text(full, encoding='utf-8')
+# the live web page: the same self-contained app, fetching the body data from beside it so it starts sooner
+site = root / 'site'
+site.mkdir(exist_ok=True)
+(site / 'index.html').write_text(document(offline_page), encoding='utf-8')
+(site / '.nojekyll').write_text('', encoding='utf-8')
+for sex in ['male', 'female']:
+    shutil.copyfile(root / 'data' / f'body-{sex}.txt', site / f'body-{sex}.txt')
 print('web page', len(page) // 1024, 'KB; offline file', len(full) // 1024, 'KB')

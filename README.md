@@ -2,6 +2,10 @@
 
 A 3D body pain map for Windows and Android (any modern browser). Mark areas, spreading paths and pinpoint spots of pain on a male or female body, explore anatomy layers, and generate a detailed, anatomy-aware description to give a clinician or an AI assistant.
 
+**Live page: https://guyanonymous-x.github.io/guyanonymous_PainMap/**
+
+To use it with no internet, download `painmap-3d-offline.html` from the [latest release](https://github.com/Guyanonymous-x/guyanonymous_PainMap/releases/latest) and open it in a browser.
+
 Published (private) link: https://claude.ai/artifact/VMX35i2escjmzfJVAYui8y
 
 ## Files

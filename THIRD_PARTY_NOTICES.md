@@ -12,7 +12,7 @@ Licence: https://creativecommons.org/licenses/by/4.0/
 Source: https://dbarchive.biosciencedbc.jp/en/bodyparts3d/
 Changes made: parts selected, simplified, re-posed and fitted inside this app's body models.
 
-## Libraries (built into the single-file app; the web version loads them from jsDelivr)
+## Libraries (built into the single-file app and the live page; the web version loads them from jsDelivr)
 
 - three.js 0.160.0, with OrbitControls and BufferGeometryUtils. Copyright © 2010-2023 three.js authors.
 - three-mesh-bvh 0.7.6. Copyright (c) 2018 Garrett Johnson.
@@ -37,7 +37,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-## Fonts (web version only, loaded from Google Fonts; the single-file app uses the device's own font)
+## Fonts (web version only, loaded from Google Fonts; the single-file app and the live page use the device's own font)
 
 IBM Plex Sans and IBM Plex Mono. Copyright © 2017 IBM Corp. with Reserved Font Name "Plex".
 SIL Open Font License, Version 1.1: http://scripts.sil.org/OFL

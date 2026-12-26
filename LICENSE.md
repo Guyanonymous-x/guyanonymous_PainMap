@@ -15,7 +15,7 @@ For any other commercial use of the software, open an issue on this repository t
 This license doesn't cover:
 
 - the anatomy models from **BodyParts3D, © The Database Center for Life Science, licensed under CC Attribution 4.0 International** (https://creativecommons.org/licenses/by/4.0/), re-posed and simplified for this app. They, and anything made from them, stay under CC BY 4.0;
-- three.js and three-mesh-bvh (MIT License), which the page loads from jsDelivr when it opens. They aren't part of this repository.
+- three.js and three-mesh-bvh (MIT License). The web version loads them from jsDelivr when it opens; the single-file app and the live page carry copies. See [the notices](THIRD_PARTY_NOTICES.md).
 
 ---
 
