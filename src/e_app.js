@@ -324,14 +324,34 @@ function hitVertex(h) { const f = h.face; let best = f.a, bd = 1e9; const pos = 
 
 // ---------- painting ----------
 let stroke = null; const activePointers = new Map();
-function stampArea(hit, erase) {
+let began = { type: '', at: 0, top: null }; // how the current stroke started, so it can be taken back
+const TOUCH = matchMedia('(pointer: coarse)').matches;
+const HOW = {
+  explore: (TOUCH ? 'Tap' : 'Click') + ' the body to see what is there',
+  brush: (TOUCH ? 'Drag a finger or pencil' : 'Drag') + ' on the body to colour where it hurts',
+  line: 'Drag along the path the pain travels',
+  point: (TOUCH ? 'Tap' : 'Click') + ' the exact spot that hurts',
+  erase: 'Drag over paint to erase it',
+};
+const MOVE = TOUCH ? 'Two fingers turn and zoom.' : 'Right-drag turns, scroll zooms.';
+let hintDone = false; // the hint on the figure goes once the chosen tool has been used
+function updateHint() {
+  $('#drawHint').textContent = HOW[S.tool] + '. ' + (S.tool === 'explore' ? (TOUCH ? 'Drag to turn, pinch to zoom.' : 'Drag to turn, scroll to zoom.') : MOVE);
+  $('#drawHint').hidden = !B || hintDone || S.skinMode === 'derm';
+}
+// take back what a touch drew when it turns out not to have been drawing
+function takeBack() {
+  if (stroke) endStroke();
+  while (undoStack.length && undoStack[undoStack.length - 1] !== began.top) undo();
+}
+function stampArea(hit, erase, strength = 0.45) {
   const r = S.brush, nn = hit.n, p = [hit.point.x, hit.point.y, hit.point.z];
   const touched = [];
   const targets = erase ? S.marks.filter(m => m.kind === 'area' && m.visible) : [stroke.mark];
   radiusQuery(p, r, (v, d) => {
     const ndot = B.nor[v * 3] * nn.x + B.nor[v * 3 + 1] * nn.y + B.nor[v * 3 + 2] * nn.z; if (ndot < 0.15) return;
     const x = 1 - d / r, f = x * x * (3 - 2 * x);
-    for (const m of targets) { m.w[v] = erase ? Math.max(0, m.w[v] - f * 0.5) : Math.min(1, m.w[v] + f * 0.45); }
+    for (const m of targets) { m.w[v] = erase ? Math.max(0, m.w[v] - f * 0.5) : Math.min(1, m.w[v] + f * strength); }
     touched.push(v);
   });
   recolor(touched);
@@ -380,12 +400,32 @@ function setTool(t) {
     point: 'Tap a single exact spot (e.g. a tender point or trigger point).',
     erase: 'Erase anything under the brush: painted areas, points, and parts of paths (erasing the middle of a path splits it in two). Undo restores it. To remove a whole mark at once, use ✕ in "Your marks".',
   }[t];
+  if (TOUCH) $('#toolHint').textContent = HOW[t] + '. ' + (t === 'explore' ? 'Drag to turn, pinch to zoom.' : MOVE);
   cursorRing.visible = false;
+  updateHint();
 }
+// iPad: keeps Scribble and long-press from swallowing pencil strokes
+for (const type of ['touchstart', 'touchmove']) canvas.addEventListener(type, e => e.preventDefault(), { passive: false });
+// a hand resting on the screen while the pencil draws is ignored, by the drawing and by the turning
+let penDown = false, penLifted = -1e9; const resting = new Set();
+for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) window.addEventListener(type, e => {
+  if (e.pointerType === 'pen' && type !== 'pointermove') { penDown = type === 'pointerdown'; if (!penDown) penLifted = performance.now(); }
+  if (e.pointerType !== 'touch') return;
+  if (type === 'pointerdown' && e.target === canvas && (penDown || performance.now() - penLifted < 600)) resting.add(e.pointerId);
+  if (resting.has(e.pointerId)) { e.stopPropagation(); if (type === 'pointerup' || type === 'pointercancel') resting.delete(e.pointerId); }
+}, true);
 canvas.addEventListener('pointerdown', e => {
+  // the first finger of a new touch means no other finger is down, even if a lift was never reported
+  if (e.isPrimary) for (const [id, other] of activePointers) if (other.pointerType === e.pointerType) activePointers.delete(id);
+  const fingers = [...activePointers.values()].filter(other => other.pointerType === 'touch').length;
   activePointers.set(e.pointerId, e);
   if (!B) return;
-  if (e.pointerType === 'touch' && activePointers.size > 1) { if (stroke) endStroke(); return; }
+  if (e.pointerType === 'touch' && fingers) { // two fingers turn: the first finger was not drawing
+    if (performance.now() - began.at < 400) takeBack(); else if (stroke) endStroke();
+    return;
+  }
+  if (e.pointerType === 'pen' && fingers && began.type === 'touch') takeBack(); // the hand landed before the pencil
+  began = { type: e.pointerType, at: performance.now(), top: undoStack[undoStack.length - 1] || null };
   if (S.tool === 'explore') { stroke = { explore: true, x: e.clientX, y: e.clientY }; return; }
   if (e.button !== 0) return;
   e.preventDefault(); canvas.setPointerCapture(e.pointerId);
@@ -401,11 +441,12 @@ function beginStroke(hit) {
     const snaps = (S.tool === 'erase' ? S.marks.filter(m => m.kind === 'area') : [mark]).map(m => ({ id: m.id, w: m.w.slice() }));
     stroke = { mark, erase: S.tool === 'erase', snaps, last: null };
     if (stroke.erase) { stroke.prevMarks = S.marks.slice(); stroke.prevPts = new Map(S.marks.filter(m => m.pts).map(m => [m.id, m.pts.slice()])); }
+    if (!stroke.erase) stampArea(hit, false, 1); // so that a single tap leaves a spot you can see
     strokeTo(hit);
   } else if (S.tool === 'line') {
     const mark = newMarkWithUndo('line'); mark.pts.push(hit.v); stroke = { mark, line: true, lastP: hit.point.clone(), startP: hit.point.clone(), startN: hit.n.clone() }; markVisual(mark); updateCursor(hit);
   } else if (S.tool === 'point') {
-    const mark = newMarkWithUndo('point'); mark.pts.push(hit.v); markVisual(mark); refreshUI(); save(); stroke = null;
+    const mark = newMarkWithUndo('point'); mark.pts.push(hit.v); markVisual(mark); hintDone = true; refreshUI(); save(); stroke = null;
   }
 }
 function newMarkWithUndo(kind) { const m = newMark(kind, S.quality); pushUndo({ t: 'add', id: m.id }); return m; }
@@ -429,7 +470,7 @@ function endStroke() {
   if (stroke.erase) pushUndo({ t: 'erase', snaps: stroke.snaps, prevMarks: stroke.prevMarks, prevPts: stroke.prevPts });
   if (stroke.line && stroke.mark.pts.length < 2) { undoStack.pop(); deleteMark(stroke.mark.id, true); }
   const wasLine = stroke.line;
-  stroke = null; hidePathTags(); if (wasLine) { cursorRing.visible = false; rebuildMarkVisuals(); } refreshUI(); save();
+  stroke = null; hintDone = true; hidePathTags(); if (wasLine) { cursorRing.visible = false; rebuildMarkVisuals(); } refreshUI(); save();
 }
 const upHandler = e => {
   activePointers.delete(e.pointerId);
@@ -611,7 +652,7 @@ function buildStaticUI() {
   $('#newAreaBtn').onclick = () => { S.selId = null; rebuildMarkVisuals(); recolorAll(); refreshUI(); };
   $('#layerList').innerHTML = LAYERS.map(([k, l, c]) => `<label class="layer"><input type="checkbox" data-layer="${k}" ${S.layers[k] ? 'checked' : ''}><i style="background:${c}"></i><span>${esc(l)}</span></label>`).join('');
   $$('#layerList input').forEach(cb => cb.onchange = () => { S.layers[cb.dataset.layer] = cb.checked; applyLayers(); save(); });
-  $$('#tools button').forEach(b => b.onclick = () => setTool(b.dataset.tool));
+  $$('#tools button').forEach(b => b.onclick = () => { hintDone = false; setTool(b.dataset.tool); });
   $('#brushSize').oninput = e => { S.brush = parseFloat(e.target.value) / 100; $('#brushVal').textContent = e.target.value + ' cm'; };
   $('#xray').oninput = e => { S.xray = parseFloat(e.target.value) / 100; applyLayers(); };
   $('#showPrivate').checked = S.showPrivate;
@@ -673,6 +714,7 @@ function refreshUI() {
   L.querySelectorAll('[data-vis]').forEach(b => b.onclick = () => { const m = getMark(+b.dataset.vis); m.visible = !m.visible; if (m.obj) m.obj.visible = m.visible; if (m.kind === 'area') recolorAll(); refreshUI(); save(); });
   L.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { deleteMark(+b.dataset.del); save(); });
   $('#exBanner').hidden = !S.example;
+  updateHint();
   renderMarkEditor();
   if (!$('#tab-prompt').hidden) genPrompt();
 }
@@ -870,6 +912,7 @@ setLoading('Loading the 3D body…');
   $$('#sexSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.sex === sex));
   let body; try { body = await loadBody(sex); } catch (err) { setLoading(err.message); return; }
   installBody(body); setLoading(null); resize();
+  hintDone = Boolean(saved && !saved.example && (saved.marks || []).length); // someone with a map of their own knows how
   if (!(saved && loadState(saved) && (saved.marks || []).length)) { if (!saved) loadExample(); else { fillPatientForm(); refreshUI(); } }
   goView('front'); renderInspector();
   window.__pm = { S, get B() { return B; }, info, genPrompt, loadMs: Math.round(performance.now() - t0), test: { stampArea, undo, startTag, endTag, startRing, pickAll, pickTargets, pickSkinAt: (k, fx, fy) => { // debug: skin hit test from a 560x760 preset view

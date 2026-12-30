@@ -139,6 +139,44 @@ async function touchChecks(context, page, screen) {
   await page.tap('#exClear');
   await page.evaluate(() => window.scrollTo(0, 0));
 
+  const painted_points = () => page.evaluate(() => window.__pm.S.marks.filter(mark => mark.kind === 'area').reduce((sum, mark) => sum + mark.w.filter(value => value > 0.25).length, 0));
+  check(screen.name, 'the figure says how to draw', (await page.locator('#drawHint').isVisible()) && (await page.locator('#drawHint').innerText()).includes('Drag a finger'));
+
+  // two fingers landing one after the other on the body must turn it without leaving paint
+  const first = await onBody(page, 0.45, 0.36), second = await onBody(page, 0.56, 0.45);
+  await fingers(session, 'touchStart', [[first.x, first.y]]);
+  await fingers(session, 'touchStart', [[first.x, first.y], [second.x, second.y]]);
+  for (let step = 1; step <= 12; step++) await fingers(session, 'touchMove', [[first.x + step * 12, first.y], [second.x + step * 12, second.y]]);
+  await fingers(session, 'touchEnd', []);
+  await settle(page);
+  check(screen.name, 'two fingers landing on the body leave no paint', (await painted_points()) === 0, `${await painted_points()} points`);
+  await page.click('[data-view=front]');
+  await settle(page);
+
+  const spot = await onBody(page, 0.5, 0.38);
+  await page.touchscreen.tap(spot.x, spot.y);
+  await settle(page);
+  check(screen.name, 'a tap leaves a spot big enough to see', (await painted_points()) >= 12, `${await painted_points()} points`);
+  check(screen.name, 'the how-to goes once used', await page.locator('#drawHint').isHidden());
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.tap('#undoBtn');
+  await page.tap('#undoBtn');
+  await page.evaluate(() => window.__pm.S.marks.splice(0));
+  await page.evaluate(() => window.scrollTo(0, 0));
+
+  // a pencil line carries on while the side of the hand rests on the screen
+  const pen = (type, point) => session.send('Input.dispatchMouseEvent', { type, x: point.x, y: point.y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, pointerType: 'pen' });
+  const top = await onBody(page, 0.5, 0.34), palm = await onBody(page, 0.85, 0.7);
+  await pen('mousePressed', top);
+  await fingers(session, 'touchStart', [[palm.x, palm.y]]);
+  for (let step = 1; step <= 10; step++) await pen('mouseMoved', { x: top.x, y: top.y + step * top.box.height * 0.012 });
+  await pen('mouseReleased', { x: top.x, y: top.y + top.box.height * 0.12 });
+  await fingers(session, 'touchEnd', []);
+  await settle(page);
+  check(screen.name, 'a resting hand does not stop the pencil', (await painted_points()) > 60, `${await painted_points()} points`);
+  await page.evaluate(() => window.__pm.S.marks.splice(0));
+  await page.waitForTimeout(700);
+
   const from = await onBody(page, 0.5, 0.34), to = await onBody(page, 0.5, 0.45);
   await drag(session, [[from.x, from.y]], [[to.x, to.y]]);
   await settle(page);

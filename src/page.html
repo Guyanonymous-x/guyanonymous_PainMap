@@ -75,6 +75,8 @@ p { margin: 0; }
 .ico { border: 0; background: none; padding: 4px 6px; color: var(--muted); }
 .viewer { position: relative; min-width: 0; min-height: 0; background: radial-gradient(ellipse at 50% 35%, var(--viewer-a), var(--viewer-b)); overflow: hidden; }
 #c { width: 100%; height: 100%; display: block; touch-action: none; }
+.viewer { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#drawHint { top: 46px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 20px); text-align: center; background: var(--accent); color: var(--accent-ink); border-radius: 6px; padding: 7px 12px; font-size: 14px; font-weight: 600; pointer-events: none; }
 .ov { position: absolute; z-index: 2; }
 #orient { bottom: 48px; left: 10px; background: color-mix(in srgb, var(--panel) 88%, transparent); border: 1px solid var(--line); border-radius: 6px; padding: 4px 9px; font: 500 12px var(--mono); max-width: calc(100% - 20px); }
 .views { top: 10px; right: 10px; left: 10px; display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
@@ -184,6 +186,7 @@ dl { margin: 2px 0 0; display: grid; gap: 3px; } dt { font: 600 10.5px var(--mon
     <section class="viewer" aria-label="3D body">
       <canvas id="c"></canvas>
       <div id="orient" class="ov" aria-live="polite"></div>
+      <div id="drawHint" class="ov" hidden></div>
       <div id="exBanner" class="ov" hidden>Example pain map loaded to show how it works. <button id="exClear">Clear and start mine</button></div>
       <div class="ov views"><button data-view="front">Front</button><button data-view="back">Back</button><button data-view="left">Left side</button><button data-view="right">Right side</button><button data-view="top">Top</button><button data-view="below">Below</button></div>
       <div class="ov zooms"><span>ZOOM TO</span><button data-view="front">Whole body</button><button data-view="face">Face &amp; jaw</button><button data-view="head_side">Side of head</button><button data-view="neck_back">Neck &amp; upper back</button><button data-view="chest">Chest</button><button data-view="back_low">Low back</button><button data-view="groin">Groin &amp; genitals</button><button data-view="perineum">Perineum (from below)</button><button data-view="buttocks">Buttocks</button><button data-view="lhand">Left hand (palm)</button><button data-view="lhand_back">Left hand (back)</button><button data-view="rhand">Right hand (palm)</button><button data-view="rhand_back">Right hand (back)</button><button data-view="lfoot">Left foot</button><button data-view="rfoot">Right foot</button><button data-view="soles">Soles</button></div>
