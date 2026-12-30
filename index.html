@@ -138,6 +138,36 @@ dl { margin: 2px 0 0; display: grid; gap: 3px; } dt { font: 600 10.5px var(--mon
   .hdr-actions { margin-left: 0; }
   .left section, .right section, .pad { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 }
+/* Phones and upright tablets: the header stays put, the body stays pinned at the top, and only the panels under it
+   scroll. Tool and pain type come first under the body, so they show with it without scrolling. */
+@media (max-width: 900px) and (min-height: 501px) {
+  .app { --dock: 330px; --view-h: calc(100% - var(--dock)); --padx: max(16px, env(safe-area-inset-left, 0px)); height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+  .app.typing { --view-h: 30%; }
+  .layout { display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; scroll-padding-top: var(--view-h); }
+  .layout > * { flex: none; }
+  .viewer { position: sticky; top: 0; z-index: 4; height: var(--view-h); border-bottom: 1px solid var(--line); }
+  .tabs { position: static; }
+  .left { display: flex; flex-direction: column; gap: 8px; }
+  .left > section:nth-child(-n+2) { display: contents; }
+  .left > section:nth-child(-n+2) > * { margin-inline: var(--padx) max(16px, env(safe-area-inset-right, 0px)); }
+  .left > section:nth-child(1) > h2 { order: 1; margin-top: 12px; }
+  #tools { order: 2; }
+  .left > section:nth-child(2) > h2 { order: 3; margin-top: 2px; }
+  #qualList { order: 4; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); }
+  #brushRow { order: 5; } #newAreaBtn { order: 6; } #toolHint { order: 7; margin-bottom: 4px; }
+  .left > section:nth-child(n+3) { order: 8; }
+  .left > section:nth-child(3) { border-top: 1px solid var(--line); }
+}
+@media (max-width: 600px) and (min-height: 501px) {
+  .app { --dock: 212px; }
+  .top { gap: 6px 10px; padding-block: 6px; }
+  .brand span { display: none; }
+  .hdr-actions { width: 100%; flex-wrap: nowrap; }
+  .hdr-actions button { flex: 1 1 auto; padding: 6px 4px; font-size: 13px; white-space: nowrap; }
+  /* pain types in two rows that slide sideways; the cut-off chip at the edge shows there are more */
+  #qualList { grid-template-columns: none; grid-auto-flow: column; grid-template-rows: repeat(2, auto); grid-auto-columns: max-content; overflow-x: auto; padding-bottom: 4px; }
+  .left > section:nth-child(2) > #qualList { margin-inline: 0; padding-inline: var(--padx) max(16px, env(safe-area-inset-right, 0px)); scroll-padding-inline: var(--padx); }
+}
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 
@@ -3220,15 +3250,29 @@ function openModal(kind) {
   }
 }
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') e.target.hidden = true; });
+// phones and upright tablets: shrink the pinned body while typing in a panel, so the keyboard does not hide the field
+const PINNED_BODY = matchMedia('(max-width: 900px) and (min-height: 501px)');
+const TYPED_FIELD = '.panel textarea, .panel input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=file])';
+document.addEventListener('focusin', e => {
+  const typing = PINNED_BODY.matches && e.target.matches(TYPED_FIELD), app = $('.app');
+  if (typing === app.classList.contains('typing')) return;
+  app.classList.toggle('typing', typing); if (typing) requestAnimationFrame(() => e.target.scrollIntoView({ block: 'nearest' }));
+});
+document.addEventListener('focusout', () => setTimeout(() => { const now = document.activeElement; if (!now || !now.matches(TYPED_FIELD)) $('.app').classList.remove('typing'); }, 0));
 function exportImage() {
-  const W = 700, H = 1000; const out = document.createElement('canvas'); out.width = W * 2; out.height = H + 80; const g = out.getContext('2d');
+  // fit the whole body, outstretched hands included, with a margin all round
+  const box = new THREE.Box3().setFromObject(B.skin), extent = box.getSize(new THREE.Vector3()), middle = box.getCenter(new THREE.Vector3());
+  const H = 1000, W = Math.round(Math.min(1300, Math.max(560, H * extent.x / extent.y * 1.12)));
+  const out = document.createElement('canvas'); out.width = W * 2; out.height = H + 80; const g = out.getContext('2d');
   g.fillStyle = '#f4f6f7'; g.fillRect(0, 0, out.width, out.height);
   const saved = { p: camera.position.clone(), t: controls.target.clone(), a: camera.aspect }; const size = new THREE.Vector2(); renderer.getSize(size);
   const pr = renderer.getPixelRatio(); renderer.setPixelRatio(1); renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix();
+  const halfView = Math.tan(camera.fov * deg / 2);
+  const distance = Math.max(extent.y / 2 / halfView, extent.x / 2 / (halfView * camera.aspect)) * 1.08 + extent.z / 2;
   cursorRing.visible = false;
   const shots = [['FRONT — patient\'s RIGHT is on the left', [0, 0, 1]], ['BACK — patient\'s RIGHT is on the right', [0, 0, -1]]];
   shots.forEach(([lab, dir], i) => {
-    const t = new THREE.Vector3(0, 0.89 * B.P.s, 0); camera.position.copy(t).add(new THREE.Vector3(...dir).multiplyScalar(3.35)); controls.target.copy(t); camera.lookAt(t);
+    const t = middle.clone(); camera.position.copy(t).add(new THREE.Vector3(...dir).multiplyScalar(distance)); controls.target.copy(t); camera.lookAt(t);
     renderer.render(scene, camera); g.drawImage(renderer.domElement, i * W, 50, W, H);
     g.fillStyle = '#17212b'; g.font = '600 22px IBM Plex Sans, system-ui, sans-serif'; g.fillText(lab, i * W + 20, 34);
   });
