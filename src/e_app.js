@@ -857,15 +857,29 @@ function openModal(kind) {
   }
 }
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') e.target.hidden = true; });
+// phones and upright tablets: shrink the pinned body while typing in a panel, so the keyboard does not hide the field
+const PINNED_BODY = matchMedia('(max-width: 900px) and (min-height: 501px)');
+const TYPED_FIELD = '.panel textarea, .panel input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=file])';
+document.addEventListener('focusin', e => {
+  const typing = PINNED_BODY.matches && e.target.matches(TYPED_FIELD), app = $('.app');
+  if (typing === app.classList.contains('typing')) return;
+  app.classList.toggle('typing', typing); if (typing) requestAnimationFrame(() => e.target.scrollIntoView({ block: 'nearest' }));
+});
+document.addEventListener('focusout', () => setTimeout(() => { const now = document.activeElement; if (!now || !now.matches(TYPED_FIELD)) $('.app').classList.remove('typing'); }, 0));
 function exportImage() {
-  const W = 700, H = 1000; const out = document.createElement('canvas'); out.width = W * 2; out.height = H + 80; const g = out.getContext('2d');
+  // fit the whole body, outstretched hands included, with a margin all round
+  const box = new THREE.Box3().setFromObject(B.skin), extent = box.getSize(new THREE.Vector3()), middle = box.getCenter(new THREE.Vector3());
+  const H = 1000, W = Math.round(Math.min(1300, Math.max(560, H * extent.x / extent.y * 1.12)));
+  const out = document.createElement('canvas'); out.width = W * 2; out.height = H + 80; const g = out.getContext('2d');
   g.fillStyle = '#f4f6f7'; g.fillRect(0, 0, out.width, out.height);
   const saved = { p: camera.position.clone(), t: controls.target.clone(), a: camera.aspect }; const size = new THREE.Vector2(); renderer.getSize(size);
   const pr = renderer.getPixelRatio(); renderer.setPixelRatio(1); renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix();
+  const halfView = Math.tan(camera.fov * deg / 2);
+  const distance = Math.max(extent.y / 2 / halfView, extent.x / 2 / (halfView * camera.aspect)) * 1.08 + extent.z / 2;
   cursorRing.visible = false;
   const shots = [['FRONT — patient\'s RIGHT is on the left', [0, 0, 1]], ['BACK — patient\'s RIGHT is on the right', [0, 0, -1]]];
   shots.forEach(([lab, dir], i) => {
-    const t = new THREE.Vector3(0, 0.89 * B.P.s, 0); camera.position.copy(t).add(new THREE.Vector3(...dir).multiplyScalar(3.35)); controls.target.copy(t); camera.lookAt(t);
+    const t = middle.clone(); camera.position.copy(t).add(new THREE.Vector3(...dir).multiplyScalar(distance)); controls.target.copy(t); camera.lookAt(t);
     renderer.render(scene, camera); g.drawImage(renderer.domElement, i * W, 50, W, H);
     g.fillStyle = '#17212b'; g.font = '600 22px IBM Plex Sans, system-ui, sans-serif'; g.fillText(lab, i * W + 20, 34);
   });

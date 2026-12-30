@@ -35,6 +35,8 @@ async function onBody(page, across, down) {
 }
 const marks = page => page.evaluate(() => window.__pm.S.marks.map(mark => ({ kind: mark.kind, intensity: mark.attrs.intensity })));
 const viewName = page => page.locator('#orient').innerText();
+// back to the top of the page and of the panel list under the pinned body
+const toTop = page => page.evaluate(() => { window.scrollTo(0, 0); document.querySelector('.layout').scrollTop = 0; });
 
 async function fingers(session, type, points) {
   await session.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
@@ -50,7 +52,12 @@ async function drag(session, from, to, steps = 12) {
 async function measure(page, screen) {
   const layout = await page.evaluate(() => {
     const shown = element => element.offsetWidth > 0 && element.offsetHeight > 0;
-    const inView = selector => { const box = document.querySelector(selector).getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight; };
+    // fully on screen, and not hidden under anything (such as the pinned body on phones and tablets)
+    const inView = selector => {
+      const element = document.querySelector(selector), box = element.getBoundingClientRect();
+      const there = document.elementFromPoint(box.left + Math.min(box.width / 2, 40), box.top + box.height / 2);
+      return box.top >= 0 && box.bottom <= innerHeight && Boolean(there) && (element === there || element.contains(there));
+    };
     const controls = [...document.querySelectorAll('button, select, input:not([type=checkbox]):not([type=file]), textarea, label.layer, label.chk')].filter(shown);
     return {
       tall: (document.documentElement.scrollHeight / innerHeight).toFixed(1),
@@ -61,7 +68,7 @@ async function measure(page, screen) {
     };
   });
   note('page height, in screens', layout.tall);
-  note('not visible on the first screen', layout.together.join(' ') || 'nothing');
+  check(screen.name, 'body, tools, pain types and Undo all show on the first screen', layout.together.length === 0, 'not showing: ' + layout.together.join(' '));
   if (screen.touch) note('controls smaller than a fingertip (44 px)', `${layout.small} of ${layout.total}`);
   check(screen.name, 'no sideways scrolling', !layout.sideways);
 
@@ -80,7 +87,7 @@ async function switchChecks(page, screen) {
   await page.locator('#showPrivateRow').screenshot({ path: path.join(pictures, screen.name + '-switch.png') });
   await press();
   check(screen.name, 'the switch hides them again', !(await showing()));
-  await page.evaluate(() => window.scrollTo(0, 0));
+  await toTop(page);
 }
 
 // the four report-accuracy fixes, plus mouse and keyboard use
@@ -105,6 +112,21 @@ async function desktopChecks(page, screen) {
   await page.click('#imgBtn');
   const picture = await page.getAttribute('#exImg', 'src');
   fs.writeFileSync(path.join(pictures, 'body-images.png'), Buffer.from(picture.split(',')[1], 'base64'));
+  // nothing of the body may touch the side edges of either picture (the hands used to be cut off)
+  const touching = await page.evaluate(async source => {
+    const image = new Image(); image.src = source; await image.decode();
+    const canvas = document.createElement('canvas'); canvas.width = image.width; canvas.height = image.height;
+    const context = canvas.getContext('2d'); context.drawImage(image, 0, 0);
+    const half = image.width / 2, found = [];
+    for (const column of [1, half - 2, half + 1, image.width - 2]) {
+      const strip = context.getImageData(column, 50, 1, Math.round((image.height - 80) * 0.85)).data;
+      for (let index = 0; index < strip.length; index += 4) {
+        if (Math.abs(strip[index] - 0xf4) + Math.abs(strip[index + 1] - 0xf6) + Math.abs(strip[index + 2] - 0xf7) > 40) { found.push(column); break; }
+      }
+    }
+    return found;
+  }, picture);
+  check(screen.name, 'the body pictures show the whole body, hands included', touching.length === 0, 'body touches the edge at x = ' + touching.join(', '));
   await page.click('#mdClose');
 
   await page.click('[data-tab=prompt]');
@@ -137,7 +159,7 @@ async function desktopChecks(page, screen) {
 async function touchChecks(context, page, screen) {
   const session = await context.newCDPSession(page);
   await page.tap('#exClear');
-  await page.evaluate(() => window.scrollTo(0, 0));
+  await toTop(page);
 
   const painted_points = () => page.evaluate(() => window.__pm.S.marks.filter(mark => mark.kind === 'area').reduce((sum, mark) => sum + mark.w.filter(value => value > 0.25).length, 0));
   check(screen.name, 'the figure says how to draw', (await page.locator('#drawHint').isVisible()) && (await page.locator('#drawHint').innerText()).includes('Drag a finger'));
@@ -158,11 +180,11 @@ async function touchChecks(context, page, screen) {
   await settle(page);
   check(screen.name, 'a tap leaves a spot big enough to see', (await painted_points()) >= 12, `${await painted_points()} points`);
   check(screen.name, 'the how-to goes once used', await page.locator('#drawHint').isHidden());
-  await page.evaluate(() => window.scrollTo(0, 0));
+  await toTop(page);
   await page.tap('#undoBtn');
   await page.tap('#undoBtn');
   await page.evaluate(() => window.__pm.S.marks.splice(0));
-  await page.evaluate(() => window.scrollTo(0, 0));
+  await toTop(page);
 
   // a pencil line carries on while the side of the hand rests on the screen
   const pen = (type, point) => session.send('Input.dispatchMouseEvent', { type, x: point.x, y: point.y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, pointerType: 'pen' });
@@ -190,6 +212,20 @@ async function touchChecks(context, page, screen) {
   await settle(page);
   check(screen.name, 'two fingers turn the body', (await viewName(page)) !== before);
   check(screen.name, 'turning adds no marks', (await marks(page)).length === painted.length, `${(await marks(page)).length} marks`);
+
+  // where the body is pinned at the top, it makes room while you type in a panel
+  if (screen.viewport.width <= 900) {
+    const bodyShare = () => page.evaluate(() => document.querySelector('.viewer').offsetHeight / document.querySelector('.layout').clientHeight);
+    const pinned = await bodyShare();
+    await page.tap('[data-tab=about]');
+    await page.tap('[data-p=story]');
+    await page.waitForTimeout(300);
+    const typing = await bodyShare();
+    check(screen.name, 'the body makes room while typing', typing < 0.35 && typing < pinned, `body is ${Math.round(typing * 100)}% of the space`);
+    await page.evaluate(() => document.activeElement.blur());
+    await page.waitForTimeout(300);
+    check(screen.name, 'the body comes back after typing', Math.abs((await bodyShare()) - pinned) < 0.02);
+  }
 }
 
 const browser = await chromium.launch({ channel: 'msedge', headless: true, args: ['--enable-unsafe-swiftshader'] });
